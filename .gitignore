@@ -51,3 +51,14 @@ memory/
 # Local development backups
 src/chat-server.week6-backup.ts
 src/chat-server.week7-backup.ts
+
+# Week 11 additional credential protection
+*.env
+*.p12
+*.pfx
+auth-profiles.json
+
+# Week 11 local development backups
+*.bak
+*.bak-*
+src/chat-server-week9.ts
