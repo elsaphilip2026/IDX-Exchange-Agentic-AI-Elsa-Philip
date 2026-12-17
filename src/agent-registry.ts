@@ -7,6 +7,7 @@ import { generateRagAnswer } from "./rag-answer-generator";
 import { realEstateGlossary } from "./real-estate-glossary";
 import { emailDraftAgent } from "./email-draft-agent";
 import { detectMarketCity } from "./market-city-parser";
+import { parseMarketPeriod } from "./market-period-parser";
 import { getSession } from "./session-memory";
 import { searchFromConversation } from "./conversational-search";
 import {
@@ -104,6 +105,19 @@ export async function marketStatsAgent(
 ): Promise<AgentResult> {
   const { query, userId } = context;
 
+  const period = parseMarketPeriod(query);
+
+  if (!period.valid) {
+    return {
+      agent: "market",
+      route: "market-statistics",
+      reply: "Please specify a reporting period between 1 and 60 whole months.",
+      count: 0,
+    };
+  }
+
+  const months = period.months;
+
   const city =
     (await detectMarketCity(query)) ||
     getSession(userId).city;
@@ -119,8 +133,8 @@ export async function marketStatsAgent(
 
   const [summary, trends, coverage, inventory] =
     await Promise.all([
-      getCityMarketSummary(city, 12),
-      getMonthlyPriceTrend(city, 12),
+      getCityMarketSummary(city, months),
+      getMonthlyPriceTrend(city, months),
       getMarketDataCoverage(city),
       getInventoryComparison(city, 6),
     ]);
@@ -177,6 +191,7 @@ export async function marketStatsAgent(
 
   const reply = [
     `📊 ${city} Housing Market Report`,
+    `Requested reporting period: ${months} month(s)`,
     "",
     `Residential sales: ${summary.sold_count}`,
     `Median sold price: ${money(summary.median_close_price)}`,
@@ -206,7 +221,10 @@ export async function marketStatsAgent(
     "",
     "DATA LIMITATIONS",
     "Historical MLS records may not reflect current market conditions.",
-    "The requested 12-month period may contain incomplete monthly records.",
+    `The requested ${months}-month period may contain incomplete monthly records.`,
+    "Monthly trends may include partial months.",
+    "Market statistics are citywide and are not restricted to your property search filters.",
+    "Inventory calculations use a separate six-month reporting window.",
     "Average prices can change because different types of properties sold.",
   ].join("\n");
 
@@ -217,6 +235,7 @@ export async function marketStatsAgent(
     count: Number(summary.sold_count),
     data: {
       city,
+      reporting_period_months: months,
       summary,
       trends,
       coverage,

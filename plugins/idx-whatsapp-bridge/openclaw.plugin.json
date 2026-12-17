@@ -1,0 +1,11 @@
+{
+  "id": "idx-whatsapp-bridge",
+  "name": "IDX WhatsApp Bridge",
+  "description": "Connects authorized WhatsApp conversations to the IDX Exchange multi-agent orchestrator.",
+  "version": "1.0.0",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  }
+}

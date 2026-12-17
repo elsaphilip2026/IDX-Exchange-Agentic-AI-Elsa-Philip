@@ -106,7 +106,7 @@ function classifySingleIntent(
 
   // Explicit market analysis
   const isMarketTrend =
-    /\b(market trends?|housing market|market statistics|market report|price trends?|prices? (?:are |is )?(?:rising|falling|increasing|decreasing)|seller.s market|buyer.s market)\b/.test(text);
+    /\b(market trends?|housing market|market statistics|market report|price trends?|prices?\s+(?:(?:are|is|were|was|have been|has been|had been|have|has|had|been)\s+)?(?:rising|falling|increasing|decreasing|risen|fallen|increased|decreased|going up|going down)|seller.s market|buyer.s market)\b/.test(text);
 
   const isMarketMetric =
     /\b(median|average (?:sold |home )?price|price per square foot|inventory|days on market|list.to.close ratio)\b/.test(text);

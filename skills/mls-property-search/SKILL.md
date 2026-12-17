@@ -3,6 +3,28 @@ name: mls-property-search
 description: "Search active MLS listings and sold comparable properties using structured real estate filters. Use after a natural-language property request has been parsed into filters such as city, price, bedrooms, bathrooms, square footage, property type, pool, or view."
 ---
 
+## WhatsApp Unified Routing
+
+For WhatsApp real estate conversations handled by the
+IDX Exchange agent, do not execute this specialized
+skill directly.
+
+Instead, follow `skills/idx-orchestrator/SKILL.md`
+and the project-level AGENTS.md routing policy.
+
+Forward the complete original user message to the
+unified backend at `http://127.0.0.1:3000/api/chat`.
+
+Do not split requests, reconstruct search filters,
+execute direct SQL, or call specialized endpoints.
+
+Preserve the backend sessionId and return the backend
+reply without independently regenerating the answer.
+
+The remaining instructions in this skill apply to
+non-WhatsApp development, testing, and internal workflows.
+
+
 # MLS Property Search
 
 ## Conversation Rules

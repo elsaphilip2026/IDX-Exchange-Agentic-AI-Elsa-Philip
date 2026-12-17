@@ -1,0 +1,12 @@
+{
+  "name": "idx-whatsapp-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Native OpenClaw WhatsApp communication bridge for IDX Exchange AI",
+  "type": "module",
+  "openclaw": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}

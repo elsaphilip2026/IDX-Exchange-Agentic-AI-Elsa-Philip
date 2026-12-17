@@ -6,8 +6,25 @@ import {
 } from "./market-statistics";
 
 import { detectMarketCity } from "./market-city-parser";
+import { parseMarketPeriod } from "./market-period-parser";
 import { getSession } from "./session-memory";
 import type { EmailDraftResult } from "./email-draft-agent";
+
+export interface MarketEmailDependencies {
+  detectMarketCity: typeof detectMarketCity;
+  getCityMarketSummary: typeof getCityMarketSummary;
+  getMonthlyPriceTrend: typeof getMonthlyPriceTrend;
+  getMarketDataCoverage: typeof getMarketDataCoverage;
+  getInventoryComparison: typeof getInventoryComparison;
+}
+
+const defaultDependencies: MarketEmailDependencies = {
+  detectMarketCity,
+  getCityMarketSummary,
+  getMonthlyPriceTrend,
+  getMarketDataCoverage,
+  getInventoryComparison,
+};
 
 function money(value: number | null): string {
   if (value == null || !Number.isFinite(Number(value))) {
@@ -21,12 +38,26 @@ function money(value: number | null): string {
 
 export async function marketEmailDraft(
   query: string,
-  userId: string
+  userId: string,
+  dependencies: MarketEmailDependencies = defaultDependencies
 ): Promise<EmailDraftResult> {
+  const period = parseMarketPeriod(query);
+
+  if (!period.valid) {
+    return {
+      subject: "",
+      body: "",
+      reply:
+        "Please specify a reporting period between 1 and 60 whole months.",
+      count: 0,
+    };
+  }
+
+  const months = period.months;
   const session = getSession(userId);
 
   const city =
-    (await detectMarketCity(query)) || session.city;
+    (await dependencies.detectMarketCity(query)) || session.city;
 
   if (!city) {
     return {
@@ -40,10 +71,10 @@ export async function marketEmailDraft(
 
   const [summary, trends, coverage, inventory] =
     await Promise.all([
-      getCityMarketSummary(city, 12),
-      getMonthlyPriceTrend(city, 12),
-      getMarketDataCoverage(city),
-      getInventoryComparison(city, 6),
+      dependencies.getCityMarketSummary(city, months),
+      dependencies.getMonthlyPriceTrend(city, months),
+      dependencies.getMarketDataCoverage(city),
+      dependencies.getInventoryComparison(city, 6),
     ]);
 
   if (!summary) {
@@ -69,7 +100,7 @@ export async function marketEmailDraft(
     "",
     "MARKET OVERVIEW",
     "",
-    "Requested reporting period: Last 12 months",
+    `Requested reporting period: Last ${months} ${months === 1 ? "month" : "months"}`,
     `Residential properties sold: ${summary.sold_count}`,
     `Median sold price: ${money(summary.median_close_price)}`,
     `Average sold price: ${money(summary.avg_close_price)}`,
@@ -94,7 +125,10 @@ export async function marketEmailDraft(
     `Available sales history: ${coverage.earliest_sale ?? "Unknown"} to ${coverage.latest_sale ?? "Unknown"}`,
     "",
     "These statistics reflect available historical MLS records and may not represent current market conditions.",
-    "The dataset may not contain complete records for every month.",
+    `The requested ${months}-month period may contain incomplete monthly records.`,
+    "Monthly trends may include partial months.",
+    "Market statistics are citywide and are not restricted to individual property search filters.",
+    "Inventory calculations use a separate six-month reporting window.",
     "Changes in average sold prices may reflect differences in the types of properties sold.",
     "",
     "Please let me know if you would like a more detailed analysis or assistance identifying suitable properties in this area.",

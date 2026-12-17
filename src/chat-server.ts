@@ -1,5 +1,6 @@
 import { adaptOrchestratorResponse } from "./orchestrator-response-adapter";
 import { orchestrate } from "./orchestrator";
+import { whatsappRouter } from "./whatsapp-router";
 import { generateRagAnswer } from "./rag-answer-generator.js";
 import { recommendSimilarListings } from "./recommendation-engine";
 import { searchListingsOffline } from "./semantic-search-offline";
@@ -25,6 +26,9 @@ const sessions = new Map<string, { lastSeen: number }>();
 const SESSION_MAX_AGE = 2 * 60 * 60 * 1000;
 
 app.use(express.json());
+
+// Week 10: Authenticated WhatsApp communication endpoint.
+app.use("/api/whatsapp", whatsappRouter);
 app.use(express.static(path.join(process.cwd(), "public")));
 
 app.post("/api/semantic-search", async (req, res) => {
