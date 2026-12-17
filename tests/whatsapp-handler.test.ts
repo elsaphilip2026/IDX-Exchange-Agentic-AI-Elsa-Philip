@@ -491,3 +491,249 @@ test("returns execution time", async () => {
   assert.equal(typeof result.executionTimeMs, "number");
   assert.ok(result.executionTimeMs >= 0);
 });
+
+const EMAIL_RECIPIENT = "buyer@example.com";
+const EMAIL_SUBJECT = "Housing Market Summary - Irvine";
+const EMAIL_BODY = "MARKET OVERVIEW\n\nSynthetic market report.";
+
+const EMAIL_REQUEST =
+  `Draft an email with the Irvine market report to ${EMAIL_RECIPIENT}`;
+
+function makeEmailResult(): OrchestratorResult {
+  return makeResult({
+    intent: "email",
+    agents: ["email"],
+    route: "email-draft",
+    reply: EMAIL_BODY,
+    results: [{
+      agent: "email",
+      route: "email-draft",
+      reply: EMAIL_BODY,
+      count: 10,
+      data: {
+        subject: EMAIL_SUBJECT,
+        body: EMAIL_BODY,
+      },
+    }],
+  });
+}
+
+function makeEmailDependencies() {
+  const sent: Array<{
+    to: string;
+    subject: string;
+    text: string;
+  }> = [];
+
+  const dependencies = makeDependencies({
+    orchestrate: async () => makeEmailResult(),
+    emailWorkflow: {
+      isRecipientAllowed: (owner, recipient) =>
+        owner === getWhatsAppSessionId(USER_A) &&
+        recipient === EMAIL_RECIPIENT,
+      createTransport: () => ({
+        async sendMail(message) {
+          sent.push(message);
+          return { accepted: [message.to] };
+        },
+      }),
+      deliveryMode: "simulated",
+    },
+  });
+
+  return { dependencies, sent };
+}
+
+function extractEmailApproval(reply: string): string {
+  const match = reply.match(
+    /APPROVE ([0-9a-f-]{36}) ([0-9a-f]{64})/
+  );
+
+  assert.ok(match);
+  return match[0];
+}
+
+test("creates a managed email draft through WhatsApp", async () => {
+  const { dependencies, sent } = makeEmailDependencies();
+
+  const result = await onWhatsAppMessage(
+    EMAIL_REQUEST, USER_A, dependencies
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(result.route, "email-pending-approval");
+  assert.equal(result.intent, "email");
+  assert.deepEqual(result.agents, ["email"]);
+  assert.ok(result.reply.includes(EMAIL_RECIPIENT));
+  assert.ok(result.reply.includes(EMAIL_SUBJECT));
+  assert.ok(result.reply.includes(EMAIL_BODY));
+  assert.ok(extractEmailApproval(result.reply));
+  assert.equal(sent.length, 0);
+});
+
+test("preserves managed email preview without formatter changes", async () => {
+  const { dependencies, sent } = makeEmailDependencies();
+
+  let formatterCalls = 0;
+
+  dependencies.formatResponse = () => {
+    formatterCalls++;
+    return "Modified response";
+  };
+
+  const result = await onWhatsAppMessage(
+    EMAIL_REQUEST, USER_A, dependencies
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(formatterCalls, 0);
+  assert.ok(result.reply.includes(EMAIL_BODY));
+  assert.equal(sent.length, 0);
+});
+
+test("approves and simulates email delivery through WhatsApp", async () => {
+  const { dependencies, sent } = makeEmailDependencies();
+
+  const draft = await onWhatsAppMessage(
+    EMAIL_REQUEST, USER_A, dependencies
+  );
+
+  assert.equal(draft.success, true);
+  assert.equal(sent.length, 0);
+
+  const approval = extractEmailApproval(draft.reply);
+
+  const result = await onWhatsAppMessage(
+    approval, USER_A, dependencies
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(result.route, "email-simulated");
+  assert.ok(result.reply.includes("No actual email was sent"));
+  assert.equal(sent.length, 1);
+
+  assert.deepEqual(sent[0], {
+    to: EMAIL_RECIPIENT,
+    subject: EMAIL_SUBJECT,
+    text: EMAIL_BODY,
+  });
+});
+
+test("rejects email approval from another WhatsApp user", async () => {
+  const { dependencies, sent } = makeEmailDependencies();
+
+  const draft = await onWhatsAppMessage(
+    EMAIL_REQUEST, USER_A, dependencies
+  );
+
+  assert.equal(draft.success, true);
+
+  const approval = extractEmailApproval(draft.reply);
+
+  const result = await onWhatsAppMessage(
+    approval, USER_B, dependencies
+  );
+
+  assert.equal(result.success, false);
+  assert.equal(result.route, "email-approval-rejected");
+  assert.equal(sent.length, 0);
+
+  const ownerResult = await onWhatsAppMessage(
+    approval, USER_A, dependencies
+  );
+
+  assert.equal(ownerResult.success, true);
+  assert.equal(sent.length, 1);
+});
+
+test("prevents duplicate email approval through WhatsApp", async () => {
+  const { dependencies, sent } = makeEmailDependencies();
+
+  const draft = await onWhatsAppMessage(
+    EMAIL_REQUEST, USER_A, dependencies
+  );
+
+  const approval = extractEmailApproval(draft.reply);
+
+  const first = await onWhatsAppMessage(
+    approval, USER_A, dependencies
+  );
+
+  const second = await onWhatsAppMessage(
+    approval, USER_A, dependencies
+  );
+
+  assert.equal(first.success, true);
+  assert.equal(second.success, false);
+  assert.equal(second.route, "email-approval-rejected");
+  assert.equal(sent.length, 1);
+});
+
+test("cancels a rejected email draft through WhatsApp", async () => {
+  const { dependencies, sent } = makeEmailDependencies();
+
+  const draft = await onWhatsAppMessage(
+    EMAIL_REQUEST, USER_A, dependencies
+  );
+
+  const approval = extractEmailApproval(draft.reply);
+  const rejection = approval.replace(/^APPROVE /, "REJECT ");
+
+  const result = await onWhatsAppMessage(
+    rejection, USER_A, dependencies
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(result.route, "email-cancelled");
+  assert.equal(sent.length, 0);
+
+  const laterApproval = await onWhatsAppMessage(
+    approval, USER_A, dependencies
+  );
+
+  assert.equal(laterApproval.success, false);
+  assert.equal(laterApproval.route, "email-approval-rejected");
+  assert.equal(sent.length, 0);
+});
+
+test("preserves property search when email workflow is enabled", async () => {
+  const { dependencies, sent } = makeEmailDependencies();
+
+  let orchestrationCalls = 0;
+
+  dependencies.orchestrate = async () => {
+    orchestrationCalls++;
+    return makeResult();
+  };
+
+  const result = await onWhatsAppMessage(
+    "Find homes in Irvine", USER_A, dependencies
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(result.intent, "search");
+  assert.equal(orchestrationCalls, 1);
+  assert.equal(sent.length, 0);
+});
+
+test("rejects unauthorized email recipients through WhatsApp", async () => {
+  const { dependencies, sent } = makeEmailDependencies();
+
+  let orchestrationCalls = 0;
+
+  dependencies.orchestrate = async () => {
+    orchestrationCalls++;
+    return makeEmailResult();
+  };
+
+  const result = await onWhatsAppMessage(
+    "Draft an email with the Irvine market report to unauthorized@example.com",
+    USER_A,
+    dependencies
+  );
+
+  assert.equal(result.success, false);
+  assert.equal(result.route, "email-recipient-not-authorized");
+  assert.equal(orchestrationCalls, 0);
+  assert.equal(sent.length, 0);
+});

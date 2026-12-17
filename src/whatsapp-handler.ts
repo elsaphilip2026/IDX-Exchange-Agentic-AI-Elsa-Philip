@@ -3,6 +3,7 @@ import type { OrchestratorResult } from "./orchestrator";
 import { getWhatsAppSessionId } from "./whatsapp-session-manager";
 import { formatForWhatsApp } from "./whatsapp-formatter";
 
+import { handleConversationalEmail, type ConversationalEmailDependencies } from "./conversational-email-workflow";
 export interface WhatsAppResponse {
   success: boolean;
   reply: string;
@@ -16,6 +17,7 @@ export interface WhatsAppHandlerDependencies {
   orchestrate: typeof orchestrate;
   formatResponse: typeof formatForWhatsApp;
   sendTypingIndicator?: (userId: string) => Promise<void>;
+  emailWorkflow?: Omit<ConversationalEmailDependencies, "orchestrate">;
 }
 
 const defaultDependencies: WhatsAppHandlerDependencies = {
@@ -85,6 +87,27 @@ export async function onWhatsAppMessage(
         await dependencies.sendTypingIndicator(userId);
       } catch {
         console.warn("WhatsApp typing indicator unavailable.");
+      }
+    }
+
+    // Handle managed email requests before normal orchestration.
+    if (dependencies.emailWorkflow) {
+      const emailResult = await handleConversationalEmail(
+        message.trim(),
+        sessionId,
+        {
+          ...dependencies.emailWorkflow,
+          orchestrate: dependencies.orchestrate,
+        }
+      );
+
+      if (emailResult) {
+        return {
+          ...emailResult,
+          intent: "email",
+          agents: ["email"],
+          executionTimeMs: Date.now() - startTime,
+        };
       }
     }
 
