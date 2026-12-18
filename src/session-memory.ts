@@ -3,6 +3,9 @@ import { validatePropertyFilters } from "./property-filter-validator";
 
 export interface UserSession extends PropertyFilters {
   lastResults?: any[];
+  marketCity?: string;
+  marketPeriodMonths?: number;
+  lastMarketContext?: boolean;
   semanticDescription?: string;
   conversationStep: number;
   page: number;
@@ -46,6 +49,9 @@ export function getSessionPropertyFilters(
 ): PropertyFilters {
   const {
     lastResults,
+    marketCity,
+    marketPeriodMonths,
+    lastMarketContext,
     semanticDescription,
     conversationStep,
     page,

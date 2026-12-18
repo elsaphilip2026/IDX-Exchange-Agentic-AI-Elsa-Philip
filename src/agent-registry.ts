@@ -119,9 +119,14 @@ export async function marketStatsAgent(
 
   const months = period.months;
 
+  const session = getSession(userId);
+
   const city =
     (await detectMarketCity(query)) ||
-    getSession(userId).city;
+    (session.lastMarketContext
+      ? session.marketCity
+      : undefined) ||
+    session.city;
 
   if (!city) {
     return {

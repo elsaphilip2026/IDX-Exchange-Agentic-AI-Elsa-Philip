@@ -4,6 +4,7 @@ import {
 } from "./intent-classifier";
 
 import { getSession } from "./session-memory";
+import { parseMarketPeriod } from "./market-period-parser";
 import { validatePropertyCity } from "./property-city-validator";
 
 export async function classifyWithContext(
@@ -20,6 +21,21 @@ export async function classifyWithContext(
 
   const session = getSession(userId);
   const message = query.trim();
+
+  // Recognize reporting-period follow-ups after market analysis.
+  const period = parseMarketPeriod(message);
+
+  if (
+    session.lastMarketContext &&
+    session.marketCity &&
+    period.explicit &&
+    /^(?:(?:what|how) about\s+)?(?:the\s+)?(?:last|past|previous|over|for)\s+(?:the\s+)?(?:(?:-?\d+(?:\.\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+)?(?:months?|years?)[.!?]*$/i.test(message)
+  ) {
+    return {
+      intent: "market",
+      agents: ["market"],
+    };
+  }
 
   // Recognize standalone city names.
   if (/^[A-Za-z][A-Za-z .'-]*$/.test(message)) {

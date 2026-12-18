@@ -71,6 +71,7 @@ export async function orchestrate(
   // Prevent comparisons against stale results when a new
   // property search or filter change is requested simultaneously.
   if (hasSearchComparisonConflict(query)) {
+    updateSession(userId, { lastMarketContext: false });
     return {
       intent: "unknown",
       agents: [],
@@ -90,6 +91,7 @@ export async function orchestrate(
 
   // Handle unsupported or unknown requests.
   if (intent === "unknown") {
+    updateSession(userId, { lastMarketContext: false });
     return {
       intent,
       agents: [],
@@ -99,6 +101,35 @@ export async function orchestrate(
       results: [],
       executionTimeMs: Date.now() - startTime,
     };
+  }
+
+  function rememberMarketContext(results: AgentResult[]): void {
+    const market = results.find(r =>
+      r.agent === "market" &&
+      r.route === "market-statistics" &&
+      (r.count ?? 0) > 0
+    );
+
+    const data = market?.data as {
+      city?: string;
+      reporting_period_months?: number;
+    } | undefined;
+
+    if (
+      data &&
+      typeof data.city === "string" &&
+      typeof data.reporting_period_months === "number"
+    ) {
+      updateSession(userId, {
+        marketCity: data.city,
+        marketPeriodMonths: data.reporting_period_months,
+        lastMarketContext: true,
+      });
+    } else {
+      updateSession(userId, {
+        lastMarketContext: false,
+      });
+    }
   }
 
   // Shared failure protection for all specialized agents.
@@ -232,6 +263,8 @@ export async function orchestrate(
       )!
     );
 
+    rememberMarketContext(results);
+
     return {
       intent: "mixed",
       agents,
@@ -247,6 +280,8 @@ export async function orchestrate(
     agent: intent,
     query,
   });
+
+  rememberMarketContext([result]);
 
   return {
     intent,
