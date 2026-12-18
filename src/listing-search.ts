@@ -1,5 +1,7 @@
 import { query } from "./mysql";
+import { validatePagination } from "./pagination-validator";
 import { PropertyFilters } from "./property-search-parser";
+import { validatePropertyFilters } from "./property-filter-validator";
 
 export interface ListingRow {
   L_ListingID: string;
@@ -18,18 +20,24 @@ export interface ListingRow {
   PhotoCount: number | null;
   type: string;
   status: string;
-  PoolPrivateYN: string;
-  ViewYN: string;
+  PoolPrivateYN: string | null;
+  ViewYN: string | null;
   L_Remarks?: string | null;
 }
 
-export async function searchActiveListings(
+export function buildListingSearchQuery(
   filters: PropertyFilters,
   page = 1,
   limit = 10,
   includeRemarks = false
-): Promise<ListingRow[]> {
-  const offset = (page - 1) * limit;
+): { sql: string; params: any[] } {
+  filters = validatePropertyFilters(filters);
+
+  if (typeof includeRemarks !== "boolean") {
+    throw new Error("Invalid includeRemarks flag.");
+  }
+
+  const { offset } = validatePagination(page, limit);
 
   let sql = `
     SELECT
@@ -62,12 +70,12 @@ export async function searchActiveListings(
     params.push(filters.city);
   }
 
-  if (filters.minPrice) {
+  if (filters.minPrice !== undefined) {
     sql += " AND L_SystemPrice >= ?";
     params.push(filters.minPrice);
   }
 
-  if (filters.maxPrice) {
+  if (filters.maxPrice !== undefined) {
     sql += " AND L_SystemPrice <= ?";
     params.push(filters.maxPrice);
   }
@@ -79,17 +87,17 @@ export async function searchActiveListings(
     sql += " AND CumulativeDaysOnMarket >= 0 AND CumulativeDaysOnMarket <= ?";
     params.push(filters.maxCumulativeDaysOnMarket);
   }
-  if (filters.bedrooms) {
+  if (filters.bedrooms !== undefined) {
     sql += " AND L_Keyword2 >= ?";
     params.push(filters.bedrooms);
   }
 
-  if (filters.bathrooms) {
+  if (filters.bathrooms !== undefined) {
     sql += " AND LM_Dec_3 >= ?";
     params.push(filters.bathrooms);
   }
 
-  if (filters.minSqft) {
+  if (filters.minSqft !== undefined) {
     sql += " AND LM_Int2_3 >= ?";
     params.push(filters.minSqft);
   }
@@ -104,7 +112,7 @@ export async function searchActiveListings(
     params.push(filters.propertyType);
   }
   
-  if (filters.maxHoa) {
+  if (filters.maxHoa !== undefined) {
   sql += " AND AssociationFee <= ?";
   params.push(filters.maxHoa);
   
@@ -114,33 +122,34 @@ export async function searchActiveListings(
   params.push(filters.hoaFrequency);
   }
   if (filters.pool !== undefined) {
-    const value = filters.pool;
-
-    if (!["True", "False", "1", "0"].includes(value)) {
-      throw new Error("Unsupported amenity filter: pool");
-    }
-
     sql += " AND PoolPrivateYN = ?";
-    params.push(
-      value === "True" || value === "1" ? "1" : "0"
-    );
+    params.push(filters.pool);
   }
 
   if (filters.hasView !== undefined) {
-    const value = filters.hasView;
-
-    if (!["True", "False", "1", "0"].includes(value)) {
-      throw new Error("Unsupported amenity filter: hasView");
-    }
-
     sql += " AND ViewYN = ?";
-    params.push(
-      value === "True" || value === "1" ? "1" : "0"
-    );
+    params.push(filters.hasView);
   }
 
   sql += " ORDER BY L_SystemPrice ASC, L_ListingID ASC LIMIT ? OFFSET ?";
   params.push(limit, offset);
 
-  return query<ListingRow>(sql, params);
+  return { sql, params };
+}
+
+export async function searchActiveListings(
+  filters: PropertyFilters,
+  page = 1,
+  limit = 10,
+  includeRemarks = false,
+  executeQuery: typeof query = query
+): Promise<ListingRow[]> {
+  const { sql, params } = buildListingSearchQuery(
+    filters,
+    page,
+    limit,
+    includeRemarks
+  );
+
+  return executeQuery<ListingRow>(sql, params);
 }

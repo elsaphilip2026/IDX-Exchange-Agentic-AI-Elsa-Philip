@@ -1,4 +1,5 @@
 import type { PropertyFilters } from "./property-search-parser";
+import { validatePropertyFilters } from "./property-filter-validator";
 
 export interface UserSession extends PropertyFilters {
   lastResults?: any[];
@@ -38,4 +39,18 @@ export function updateSession(
 
 export function clearSession(userId: string): void {
   sessions.delete(userId);
+}
+
+export function getSessionPropertyFilters(
+  session: UserSession
+): PropertyFilters {
+  const {
+    lastResults,
+    semanticDescription,
+    conversationStep,
+    page,
+    ...filters
+  } = session;
+
+  return validatePropertyFilters(filters);
 }

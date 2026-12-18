@@ -1,3 +1,4 @@
+import { validatePropertyFilters } from "./property-filter-validator";
 import { readFile } from "node:fs/promises";
 import { query } from "./mysql";
 import { getLocalEmbedding } from "./local-embeddings";
@@ -98,6 +99,8 @@ export async function recommendSimilarListings(
   limit = 5,
   preferences: PropertyFilters = {}
 ) {
+  preferences = validatePropertyFilters(preferences);
+
   const targets = await query<EmbeddingListing>(
     `SELECT
        L_ListingID,

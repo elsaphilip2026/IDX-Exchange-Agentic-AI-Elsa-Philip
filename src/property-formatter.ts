@@ -9,16 +9,23 @@ function formatPrice(value: number | null | undefined): string {
   return `$${Number(value).toLocaleString("en-US")}`;
 }
 
-export function formatListingCard(listing: ListingRow): string {
-  const pool =
-    listing.PoolPrivateYN === "1" || listing.PoolPrivateYN === "True"
-      ? "Yes"
-      : "No";
+export function formatAmenity(
+  value: string | null | undefined
+): "Yes" | "No" | "Unknown" {
+  if (value === "1" || value === "True") {
+    return "Yes";
+  }
 
-  const view =
-    listing.ViewYN === "1" || listing.ViewYN === "True"
-      ? "Yes"
-      : "No";
+  if (value === "0" || value === "False") {
+    return "No";
+  }
+
+  return "Unknown";
+}
+
+export function formatListingCard(listing: ListingRow): string {
+  const pool = formatAmenity(listing.PoolPrivateYN);
+  const view = formatAmenity(listing.ViewYN);
 
   return [
     `🏠 ${listing.L_Address}, ${listing.L_City} ${listing.L_Zip}`,
@@ -27,7 +34,7 @@ export function formatListingCard(listing: ListingRow): string {
     `Photos: ${listing.PhotoCount ?? "Unavailable"}`,
     `⏳ Days on Market (DOM): ${listing.DaysOnMarket ?? "Unavailable"}`,
     `Type: ${listing.type}`,
-    `Pool: ${pool} | View: ${view}`,
+    `Private Pool: ${pool} | View: ${view}`,
     `Status: ${listing.status}`,
     `Listing ID: ${listing.L_DisplayId}`,
   ].join("\n");

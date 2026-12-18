@@ -7,6 +7,15 @@ import type {
 
 import type { PropertyFilters } from "./property-search-parser";
 
+import {
+  PROPERTY_FILTER_KEYS,
+  validateNumericPropertyFilters,
+  validatePropertyFilterRanges,
+  validateNumericFilterRestrictions,
+  validateTextPropertyFilters,
+  validateAmenityPropertyFilters,
+} from "./property-filter-validator";
+
 const MAX_SEARCHES_PER_OWNER = 20;
 const MAX_TOTAL_SEARCHES = 1000;
 const MAX_OBSERVED_LISTINGS = 5000;
@@ -51,39 +60,9 @@ function validateRecipient(recipient: string): string {
   return value;
 }
 
-const SUPPORTED_FILTERS = new Set([
-  "city",
-  "minPrice",
-  "maxPrice",
-  "maxDaysOnMarket",
-  "maxCumulativeDaysOnMarket",
-  "bedrooms",
-  "bathrooms",
-  "minSqft",
-  "maxSqft",
-  "propertyType",
-  "pool",
-  "hasView",
-  "maxHoa",
-  "hoaFrequency",
-]);
-
-const NUMERIC_FILTERS = [
-  "minPrice",
-  "maxPrice",
-  "maxDaysOnMarket",
-  "maxCumulativeDaysOnMarket",
-  "bedrooms",
-  "bathrooms",
-  "minSqft",
-  "maxSqft",
-  "maxHoa",
-] as const;
-
-const STRING_FILTERS = [
-  "propertyType",
-  "hoaFrequency",
-] as const;
+const SUPPORTED_FILTERS = new Set<string>(
+  PROPERTY_FILTER_KEYS
+);
 
 export function validateSavedSearchFilters(
   filters: PropertyFilters
@@ -115,77 +94,20 @@ export function validateSavedSearchFilters(
     city: filters.city.trim(),
   };
 
-  for (const key of NUMERIC_FILTERS) {
-    const value = filters[key];
+  Object.assign(
+    validated,
+    validateNumericPropertyFilters(filters)
+  );
 
-    if (value === undefined) continue;
+  validatePropertyFilterRanges(validated);
 
-    if (
-      typeof value !== "number" ||
-      !Number.isFinite(value) ||
-      value < 0
-    ) {
-      throw new Error(`Invalid numeric filter: ${key}`);
-    }
+  validateNumericFilterRestrictions(validated);
 
-    validated[key] = value;
-  }
-
-  if (
-    validated.minPrice !== undefined &&
-    validated.maxPrice !== undefined &&
-    validated.minPrice > validated.maxPrice
-  ) {
-    throw new Error("Minimum price exceeds maximum price.");
-  }
-
-  if (
-    validated.minSqft !== undefined &&
-    validated.maxSqft !== undefined &&
-    validated.minSqft > validated.maxSqft
-  ) {
-    throw new Error("Minimum sqft exceeds maximum sqft.");
-  }
-
-  if (validated.maxPrice === 0) {
-    throw new Error("Maximum price must be greater than zero.");
-  }
-
-  if (validated.maxHoa === 0) {
-    throw new Error(
-      "Zero HOA filtering is not currently supported."
-    );
-  }
-
-  for (const key of STRING_FILTERS) {
-    const value = filters[key];
-
-    if (value === undefined) continue;
-
-    if (
-      typeof value !== "string" ||
-      !value.trim() ||
-      value.length > 100 ||
-      /[\x00-\x1f\x7f]/.test(value)
-    ) {
-      throw new Error(`Invalid text filter: ${key}`);
-    }
-
-    validated[key] = value.trim();
-  }
-
-  for (const key of ["pool", "hasView"] as const) {
-    const value = filters[key];
-
-    if (value === undefined) continue;
-
-    if (!["True", "False", "1", "0"].includes(value)) {
-      throw new Error(`Unsupported amenity filter: ${key}`);
-    }
-
-    validated[key] =
-      value === "True" || value === "1" ? "1" : "0";
-  }
+  Object.assign(
+    validated,
+    validateTextPropertyFilters(filters),
+    validateAmenityPropertyFilters(filters)
+  );
 
   return validated;
 }

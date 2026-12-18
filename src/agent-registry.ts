@@ -2,6 +2,7 @@ import type { ListingRow } from "./listing-search";
 import { compareProperties } from "./property-comparison";
 import { parsePropertyComparison } from "./property-comparison-parser";
 import { recommendSimilarListings } from "./recommendation-engine";
+import { getSessionPropertyFilters } from "./session-memory";
 import type { AgentIntent } from "./intent-classifier";
 import { generateRagAnswer } from "./rag-answer-generator";
 import { realEstateGlossary } from "./real-estate-glossary";
@@ -543,7 +544,7 @@ export async function recommendationAgent(
     const result = await recommendSimilarListings(
       String(listingId),
       5,
-      session
+      getSessionPropertyFilters(session)
     );
 
     const money = (value: number | null | undefined) =>

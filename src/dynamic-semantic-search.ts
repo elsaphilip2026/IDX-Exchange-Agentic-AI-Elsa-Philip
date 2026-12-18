@@ -1,30 +1,47 @@
 import { searchActiveListings } from "./listing-search";
+import { validatePagination } from "./pagination-validator";
+import { validatePropertyFilters } from "./property-filter-validator";
 import { getLocalEmbedding } from "./local-embeddings";
 import { buildListingText } from "./listing-embeddings";
 import { cosineSimilarity } from "./vector-similarity";
 import type { PropertyFilters } from "./property-search-parser";
 
+export interface SemanticSearchDependencies {
+  searchListings: typeof searchActiveListings;
+  getEmbedding: typeof getLocalEmbedding;
+}
+
+const defaultSemanticSearchDependencies: SemanticSearchDependencies = {
+  searchListings: searchActiveListings,
+  getEmbedding: getLocalEmbedding,
+};
+
 export async function searchDynamicSemanticListings(
   description: string,
   filters: PropertyFilters,
   page = 1,
-  limit = 5
+  limit = 5,
+  dependencies: SemanticSearchDependencies = defaultSemanticSearchDependencies
 ) {
-  const candidates = await searchActiveListings(
+  filters = validatePropertyFilters(filters);
+
+  const { offset } = validatePagination(page, limit);
+
+  const candidates = await dependencies.searchListings(
     filters,
     1,
     100,
     true
   );
 
-  if (candidates.length === 0) {
+  if (offset >= candidates.length) {
     return {
-      candidatePool: 0,
+      candidatePool: candidates.length,
       results: [],
     };
   }
 
-  const queryEmbedding = await getLocalEmbedding(
+  const queryEmbedding = await dependencies.getEmbedding(
     description
   );
 
@@ -43,7 +60,7 @@ export async function searchDynamicSemanticListings(
       L_Remarks: listing.L_Remarks ?? null,
     });
 
-    const embedding = await getLocalEmbedding(
+    const embedding = await dependencies.getEmbedding(
       listingText
     );
 
@@ -70,7 +87,7 @@ export async function searchDynamicSemanticListings(
       )
   );
 
-  const offset = (page - 1) * limit;
+
 
   return {
     candidatePool: candidates.length,

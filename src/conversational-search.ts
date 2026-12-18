@@ -12,6 +12,7 @@ import {
 
 import {
   getSession,
+  getSessionPropertyFilters,
   updateSession,
   clearSession,
   UserSession,
@@ -154,7 +155,7 @@ export async function searchFromConversation(
   if (session.semanticDescription) {
     const result = await searchDynamicSemanticListings(
       session.semanticDescription,
-      session,
+      getSessionPropertyFilters(session),
       session.page,
       5
     );
@@ -174,7 +175,7 @@ export async function searchFromConversation(
 
   // Return 5 properties at a time using the remembered page
   const listings = await searchActiveListings(
-    session,
+    getSessionPropertyFilters(session),
     session.page,
     5
   );
