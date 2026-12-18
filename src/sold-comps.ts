@@ -15,15 +15,20 @@ export interface SoldRow {
   PropertyType: string;
   PropertySubType: string;
   YearBuilt: number;
-  ListAgentFullName: string;
-  ListOfficeName: string;
-  BuyerOfficeName: string;
 }
 
 export async function getSoldComps(
   city: string,
   months = 12
 ): Promise<SoldRow[]> {
+  if (typeof city !== "string" || !city.trim()) {
+    throw new Error("City is required");
+  }
+
+  if (!Number.isInteger(months) || months < 1 || months > 60) {
+    throw new Error("Months must be between 1 and 60");
+  }
+
   const sql = `
     SELECT
       ListingKey,
@@ -39,17 +44,16 @@ export async function getSoldComps(
       LivingArea,
       PropertyType,
       PropertySubType,
-      YearBuilt,
-      ListAgentFullName,
-      ListOfficeName,
-      BuyerOfficeName
+      YearBuilt
     FROM california_sold.california_sold
     WHERE City = ?
       AND CloseDate >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
-      AND PropertyType = "Residential"
-    ORDER BY CloseDate DESC
+      AND CloseDate <= CURDATE()
+      AND ClosePrice > 0
+      AND PropertyType = 'Residential'
+    ORDER BY CloseDate DESC, ListingKey ASC
     LIMIT 50
   `;
 
-  return query<SoldRow>(sql, [city, months]);
+  return query<SoldRow>(sql, [city.trim(), months]);
 }

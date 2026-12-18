@@ -19,9 +19,18 @@ export interface CompValidation {
 export async function validateRecommendationPrice(
   city: string,
   sqft: number,
-  price: number
+  price: number,
+  executeQuery: typeof query = query,
+  now: Date = new Date()
 ): Promise<CompValidation> {
-  if (!city.trim() || sqft <= 0 || price <= 0) {
+  if (
+    typeof city !== "string" ||
+    !city.trim() ||
+    !Number.isFinite(sqft) ||
+    !Number.isFinite(price) ||
+    sqft <= 0 ||
+    price <= 0
+  ) {
     throw new Error("Valid city, square footage, and price are required.");
   }
 
@@ -40,8 +49,8 @@ export async function validateRecommendationPrice(
       AND LivingArea > 0
   `;
 
-  const rows = await query<CompSummaryRow>(sql, [
-    city,
+  const rows = await executeQuery<CompSummaryRow>(sql, [
+    city.trim(),
     sqft * 0.8,
     sqft * 1.2,
   ]);
@@ -50,11 +59,28 @@ export async function validateRecommendationPrice(
   const compCount = Number(result?.comp_count ?? 0);
   const avgPpsf = Number(result?.avg_ppsf ?? 0);
 
-  const latestCloseDate = result?.latest_close_date
-    ? new Date(result.latest_close_date).toISOString().slice(0, 10)
+  const parsedDate = result?.latest_close_date
+    ? new Date(result.latest_close_date)
     : null;
 
-  if (compCount === 0 || !Number.isFinite(avgPpsf) || avgPpsf <= 0) {
+  const latestCloseDate =
+    parsedDate && Number.isFinite(parsedDate.getTime())
+      ? parsedDate.toISOString().slice(0, 10)
+      : null;
+
+  const ageDays = latestCloseDate
+    ? (Date.parse(now.toISOString().slice(0, 10)) -
+        Date.parse(latestCloseDate)) / 86400000
+    : Infinity;
+
+  if (
+    !Number.isSafeInteger(compCount) ||
+    compCount < 5 ||
+    !Number.isFinite(avgPpsf) ||
+    avgPpsf <= 0 ||
+    ageDays < 0 ||
+    ageDays > 90
+  ) {
     return {
       city,
       listPrice: price,
