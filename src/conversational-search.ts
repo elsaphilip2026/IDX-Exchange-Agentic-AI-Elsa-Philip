@@ -44,9 +44,15 @@ export function handleSearchMessage(
   const currentSession = getSession(userId);
 
   // "Show me more" keeps the same filters and moves to the next page
-  if (/\b(?:show me more|show more|more results|next page|more properties)\b/i.test(message)) {
+  if (
+    /\b(?:show me more|show more|more results|next page|more properties)\b/i.test(message) &&
+    Object.keys(parsePropertySearch(message)).length === 0 &&
+    !extractSemanticDescription(message) &&
+    !shouldClearSemanticDescription(message)
+  ) {
     return updateSession(userId, {
       page: currentSession.page + 1,
+      lastResults: [],
       conversationStep: currentSession.conversationStep + 1,
     });
   }
@@ -85,6 +91,7 @@ export function handleSearchMessage(
   // New/refined criteria should start again from page 1
   return updateSession(userId, {
     ...newFilters,
+    lastResults: [],
     semanticDescription,
     page: 1,
     conversationStep: currentSession.conversationStep + 1,
