@@ -280,3 +280,20 @@ test("Market email preserves data limitations", async () => {
     )
   );
 });
+
+test("market email discloses historical data limitations", async () => {
+  const { dependencies } = createMockDependencies();
+
+  const result = await marketEmailDraft(
+    "Draft a market email for Pasadena over the last 6 months",
+    "market-email-coverage-test",
+    dependencies
+  );
+
+  assert.match(result.body, /Latest recorded sale: 2026-09-17/);
+  assert.match(result.body, /Missing recent sales records/);
+  assert.match(result.body, /Monthly trends may include partial months/);
+  assert.match(result.body, /Months of inventory: Unavailable/);
+  assert.match(result.body, /reliable calculation requirements were not met/);
+  assert.match(result.reply, /No email has been sent/);
+});

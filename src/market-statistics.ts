@@ -1,6 +1,18 @@
 
 import { query } from "./mysql";
 
+function nullableNumber(value: unknown): number | null {
+  if (value == null) return null;
+  if (typeof value !== "number" &&
+      typeof value !== "string") return null;
+  if (typeof value === "string" &&
+      value.trim() === "") return null;
+
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+
 export interface CityMarketSummary {
   city: string;
   sold_count: number;
@@ -13,7 +25,8 @@ export interface CityMarketSummary {
 
 export async function getCityMarketSummary(
   city: string,
-  months = 12
+  months = 12,
+  executeQuery: typeof query = query
 ): Promise<CityMarketSummary | null> {
   if (!city.trim()) {
     throw new Error("City is required");
@@ -47,11 +60,12 @@ export async function getCityMarketSummary(
     WHERE City = ?
       AND PropertyType = 'Residential'
       AND CloseDate >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
+      AND CloseDate <= CURDATE()
       AND ClosePrice > 0
     GROUP BY City
   `;
 
-  const results = await query<
+  const results = await executeQuery<
     Omit<CityMarketSummary, "median_close_price">
   >(sql, [city.trim(), months]);
 
@@ -65,14 +79,31 @@ export async function getCityMarketSummary(
     WHERE City = ?
       AND PropertyType = 'Residential'
       AND CloseDate >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
+      AND CloseDate <= CURDATE()
       AND ClosePrice > 0
     ORDER BY ClosePrice
   `;
 
-  const prices = await query<{ ClosePrice: number }>(
+  const prices = await executeQuery<{ ClosePrice: number }>(
     medianSql,
     [city.trim(), months]
   );
+
+  const normalizedSummary = {
+    ...results[0],
+    sold_count: Number(results[0].sold_count),
+    avg_close_price: nullableNumber(results[0].avg_close_price),
+    avg_price_per_sqft: nullableNumber(results[0].avg_price_per_sqft),
+    avg_dom: nullableNumber(results[0].avg_dom),
+    list_to_close_pct: nullableNumber(results[0].list_to_close_pct),
+  };
+
+  if (prices.length === 0) {
+    return {
+      ...normalizedSummary,
+      median_close_price: null,
+    };
+  }
 
   const middle = Math.floor(prices.length / 2);
 
@@ -83,7 +114,7 @@ export async function getCityMarketSummary(
       : Number(prices[middle].ClosePrice);
 
   return {
-    ...results[0],
+    ...normalizedSummary,
     median_close_price: Math.round(median),
   };
 }
@@ -99,7 +130,8 @@ export interface MonthlyPriceTrend {
 
 export async function getMonthlyPriceTrend(
   city: string,
-  months = 12
+  months = 12,
+  executeQuery: typeof query = query
 ): Promise<MonthlyPriceTrend[]> {
   if (!city.trim()) {
     throw new Error("City is required");
@@ -115,19 +147,24 @@ export async function getMonthlyPriceTrend(
       COUNT(*) AS sales,
       ROUND(AVG(ClosePrice), 0) AS avg_price,
       ROUND(AVG(
-        ClosePrice / NULLIF(LivingArea, 0)
+        CASE
+          WHEN LivingArea > 0
+          THEN ClosePrice / LivingArea
+          ELSE NULL
+        END
       ), 0) AS avg_price_per_sqft,
       ROUND(AVG(DaysOnMarket), 1) AS avg_dom
     FROM california_sold.california_sold
     WHERE City = ?
       AND PropertyType = 'Residential'
       AND CloseDate >= DATE_SUB(CURDATE(), INTERVAL ? MONTH)
+      AND CloseDate <= CURDATE()
       AND ClosePrice > 0
     GROUP BY DATE_FORMAT(CloseDate, '%Y-%m')
     ORDER BY month ASC
   `;
 
-  const rows = await query<
+  const rows = await executeQuery<
     Omit<MonthlyPriceTrend, "price_change_pct">
   >(sql, [city.trim(), months]);
 
@@ -137,8 +174,22 @@ export async function getMonthlyPriceTrend(
 
     const currentPrice = Number(row.avg_price);
 
+    const monthIndex = (month: string): number => {
+      const [year, monthNumber] = month.split("-").map(Number);
+      return year * 12 + monthNumber;
+    };
+
+    const consecutiveMonths =
+      index > 0 &&
+      monthIndex(row.month) -
+        monthIndex(rows[index - 1].month) === 1;
+
     const priceChange =
-      index > 0 && previousPrice > 0
+      consecutiveMonths &&
+      Number.isFinite(previousPrice) &&
+      Number.isFinite(currentPrice) &&
+      previousPrice > 0 &&
+      currentPrice > 0
         ? Math.round(
             ((currentPrice - previousPrice) / previousPrice) *
               10000
@@ -147,6 +198,10 @@ export async function getMonthlyPriceTrend(
 
     return {
       ...row,
+      sales: Number(row.sales),
+      avg_price: nullableNumber(row.avg_price),
+      avg_price_per_sqft: nullableNumber(row.avg_price_per_sqft),
+      avg_dom: nullableNumber(row.avg_dom),
       price_change_pct: priceChange,
     };
   });
@@ -170,8 +225,8 @@ export async function getMarketDataCoverage(
 
   const sql = `
     SELECT
-      MIN(CloseDate) AS earliest_sale,
-      MAX(CloseDate) AS latest_sale,
+      DATE_FORMAT(MIN(CloseDate), '%Y-%m-%d') AS earliest_sale,
+      DATE_FORMAT(MAX(CloseDate), '%Y-%m-%d') AS latest_sale,
       COUNT(*) AS total_sales
     FROM california_sold.california_sold
     WHERE City = ?

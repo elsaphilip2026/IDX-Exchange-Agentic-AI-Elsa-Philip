@@ -127,6 +127,12 @@ export async function marketEmailDraft(
     "These statistics reflect available historical MLS records and may not represent current market conditions.",
     `The requested ${months}-month period may contain incomplete monthly records.`,
     "Monthly trends may include partial months.",
+    `Latest recorded sale: ${coverage.latest_sale ?? "Unknown"}.`,
+    "Missing recent sales records do not mean that no homes were sold.",
+    "Active listing counts may include property types outside the residential sold dataset.",
+    ...(inventory.months_of_inventory == null
+      ? ["Months of inventory is unavailable because reliable calculation requirements were not met."]
+      : []),
     "Market statistics are citywide and are not restricted to individual property search filters.",
     "Inventory calculations use a separate six-month reporting window.",
     "Changes in average sold prices may reflect differences in the types of properties sold.",
