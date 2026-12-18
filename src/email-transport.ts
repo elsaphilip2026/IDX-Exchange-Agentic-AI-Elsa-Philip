@@ -1,3 +1,4 @@
+import { isEmailAcceptanceConfirmed } from "./email-delivery-validator";
 import nodemailer from "nodemailer";
 import type { EmailTransport } from "./email-types";
 
@@ -62,6 +63,7 @@ export function createSecureEmailTransport(
   });
 
   return {
+    deliveryMode: "live",
     async sendMail(message) {
       const result = await transporter.sendMail({
         from: config.user,
@@ -70,10 +72,7 @@ export function createSecureEmailTransport(
         text: message.text,
       });
 
-      if (
-        result.accepted.length !== 1 ||
-        result.rejected.length !== 0
-      ) {
+      if (!isEmailAcceptanceConfirmed(result, message.to)) {
         throw new Error("Email acceptance could not be confirmed.");
       }
 

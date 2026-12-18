@@ -532,9 +532,10 @@ function makeEmailDependencies() {
         owner === getWhatsAppSessionId(USER_A) &&
         recipient === EMAIL_RECIPIENT,
       createTransport: () => ({
+        deliveryMode: "simulated",
         async sendMail(message) {
           sent.push(message);
-          return { accepted: [message.to] };
+          return { accepted: [message.to], rejected: [] };
         },
       }),
       deliveryMode: "simulated",
@@ -736,4 +737,74 @@ test("rejects unauthorized email recipients through WhatsApp", async () => {
   assert.equal(result.route, "email-recipient-not-authorized");
   assert.equal(orchestrationCalls, 0);
   assert.equal(sent.length, 0);
+});
+
+test("blocks approval commands when managed email is unavailable", async () => {
+  let calls = 0;
+
+  const dependencies = makeDependencies({
+    emailWorkflow: undefined,
+    orchestrate: async () => {
+      calls++;
+      return makeResult();
+    },
+  });
+
+  const commands = [
+    "APPROVE",
+    "REJECT",
+    "approve invalid-draft",
+    "reject invalid-draft",
+    "  APPROVE invalid-draft  ",
+  ];
+
+  for (const command of commands) {
+    const result = await onWhatsAppMessage(
+      command,
+      USER_A,
+      dependencies
+    );
+
+    assert.equal(result.success, false);
+    assert.equal(result.route, "email-workflow-unavailable");
+    assert.equal(result.intent, "email");
+    assert.match(result.reply, /No email has been sent/);
+  }
+
+  assert.equal(calls, 0);
+});
+
+test("preserves ordinary orchestration when managed email is unavailable", async () => {
+  const received: string[] = [];
+
+  const dependencies = makeDependencies({
+    emailWorkflow: undefined,
+    orchestrate: async (message) => {
+      received.push(message);
+      return makeResult();
+    },
+  });
+
+  const queries = [
+    "Find homes in Irvine",
+    "Only show homes with a pool",
+    "Show Irvine market trends",
+    "Recommend similar properties",
+    "Compare the first two properties",
+    "Explain DaysOnMarket",
+    "Draft an email with the market report",
+  ];
+
+  for (const query of queries) {
+    const result = await onWhatsAppMessage(
+      query,
+      USER_A,
+      dependencies
+    );
+
+    assert.equal(result.success, true);
+    assert.equal(result.route, "property-search");
+  }
+
+  assert.deepEqual(received, queries);
 });

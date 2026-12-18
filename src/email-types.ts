@@ -1,3 +1,7 @@
+export type EmailDeliveryMode = "simulated" | "live";
+
+export type EmailDraftOrigin = "conversational-email";
+
 export type EmailWorkflowType =
   | "property-summary"
   | "property-comparison"
@@ -20,6 +24,8 @@ export interface CreateEmailDraftInput {
   subject: string;
   body: string;
   workflow: EmailWorkflowType;
+  origin?: EmailDraftOrigin;
+  deliveryMode?: EmailDeliveryMode;
 }
 
 export interface EmailDraft {
@@ -29,6 +35,8 @@ export interface EmailDraft {
   readonly subject: string;
   readonly body: string;
   readonly workflow: EmailWorkflowType;
+  readonly origin?: EmailDraftOrigin;
+  readonly deliveryMode?: EmailDeliveryMode;
   readonly contentHash: string;
   readonly status: EmailDraftStatus;
   readonly createdAt: number;
@@ -46,6 +54,7 @@ export interface EmailDeliveryResult {
 }
 
 export interface EmailTransport {
+  readonly deliveryMode?: EmailDeliveryMode;
   sendMail(message: {
     to: string;
     subject: string;

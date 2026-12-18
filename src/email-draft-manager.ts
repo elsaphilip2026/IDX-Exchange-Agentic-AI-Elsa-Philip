@@ -1,3 +1,4 @@
+import { isEmailAcceptanceConfirmed } from "./email-delivery-validator";
 import { createHash, randomUUID } from "node:crypto";
 
 import type {
@@ -74,10 +75,16 @@ function validateBody(body: string): string {
 function calculateContentHash(
   to: string,
   subject: string,
-  body: string
+  body: string,
+  metadata?: Pick<EmailDraft, "origin" | "deliveryMode" | "workflow">
 ): string {
+  const payload = metadata?.origin
+    ? [to, subject, body, metadata.workflow,
+        metadata.origin, metadata.deliveryMode]
+    : [to, subject, body];
+
   return createHash("sha256")
-    .update(JSON.stringify([to, subject, body]))
+    .update(JSON.stringify(payload))
     .digest("hex");
 }
 
@@ -123,6 +130,21 @@ export function createEmailDraft(
     throw new Error("Invalid email workflow.");
   }
 
+  // Conversational drafts require valid origin and delivery mode.
+  if (
+    input.origin !== undefined ||
+    input.deliveryMode !== undefined
+  ) {
+    if (
+      input.origin !== "conversational-email" ||
+      input.workflow !== "market-report" ||
+      (input.deliveryMode !== "simulated" &&
+        input.deliveryMode !== "live")
+    ) {
+      throw new Error("Invalid email draft metadata.");
+    }
+  }
+
   cleanupEmailDrafts();
 
   if (drafts.size >= MAX_DRAFTS) {
@@ -138,7 +160,11 @@ export function createEmailDraft(
     subject,
     body,
     workflow: input.workflow,
-    contentHash: calculateContentHash(to, subject, body),
+    ...(input.origin !== undefined ? {
+      origin: input.origin,
+      deliveryMode: input.deliveryMode,
+    } : {}),
+    contentHash: calculateContentHash(to, subject, body, input),
     status: "pending_approval",
     createdAt: now,
     expiresAt: now + DEFAULT_TTL_MS,
@@ -258,7 +284,8 @@ export function approveEmailDraft(
   const currentHash = calculateContentHash(
     draft.to,
     draft.subject,
-    draft.body
+    draft.body,
+    draft
   );
 
   if (
@@ -294,7 +321,7 @@ export async function sendApprovedEmail(
   }
 
   if (
-    calculateContentHash(draft.to, draft.subject, draft.body) !==
+    calculateContentHash(draft.to, draft.subject, draft.body, draft) !==
     draft.contentHash
   ) {
     throw new Error("Email draft content verification failed.");
@@ -302,6 +329,14 @@ export async function sendApprovedEmail(
 
   if (!transport || typeof transport.sendMail !== "function") {
     throw new Error("Email transport is unavailable.");
+  }
+
+  // Managed drafts must use a matching transport mode.
+  if (
+    draft.deliveryMode !== undefined &&
+    transport.deliveryMode !== draft.deliveryMode
+  ) {
+    throw new Error("Email transport delivery mode mismatch.");
   }
 
   const sending: EmailDraft = {
@@ -312,11 +347,18 @@ export async function sendApprovedEmail(
   drafts.set(draft.id, sending);
 
   try {
-    await transport.sendMail({
+    const acceptance = await transport.sendMail({
       to: sending.to,
       subject: sending.subject,
       text: sending.body,
     });
+
+    if (
+      sending.deliveryMode !== undefined &&
+      !isEmailAcceptanceConfirmed(acceptance, sending.to)
+    ) {
+      throw new Error("Email acceptance could not be confirmed.");
+    }
 
     drafts.set(draft.id, {
       ...sending,

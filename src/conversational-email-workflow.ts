@@ -86,6 +86,20 @@ export async function handleConversationalEmail(
         );
       }
 
+      // Restrict this interface to conversational market reports.
+      if (
+        draft.origin !== "conversational-email" ||
+        draft.workflow !== "market-report" ||
+        (draft.deliveryMode !== "simulated" &&
+          draft.deliveryMode !== "live")
+      ) {
+        return response(
+          false,
+          "email-workflow-not-authorized",
+          "This draft is not eligible for conversational email approval."
+        );
+      }
+
       if (action === "REJECT") {
         processEmailApproval({
           draftId,
@@ -99,6 +113,15 @@ export async function handleConversationalEmail(
           true,
           "email-cancelled",
           "Email draft cancelled. No email has been sent."
+        );
+      }
+
+      // Never approve a draft under a different delivery mode.
+      if (draft.deliveryMode !== dependencies.deliveryMode) {
+        return response(
+          false,
+          "email-delivery-mode-mismatch",
+          "The delivery mode has changed. Cancel this draft and create a new one."
         );
       }
 
@@ -118,6 +141,10 @@ export async function handleConversationalEmail(
 
         if (!transport || typeof transport.sendMail !== "function") {
           throw new Error("Invalid transport.");
+        }
+
+        if (transport.deliveryMode !== draft.deliveryMode) {
+          throw new Error("Transport delivery mode mismatch.");
         }
       } catch {
         return response(
@@ -151,10 +178,10 @@ export async function handleConversationalEmail(
 
       return response(
         true,
-        dependencies.deliveryMode === "simulated"
+        draft.deliveryMode === "simulated"
           ? "email-simulated"
           : "email-sent",
-        dependencies.deliveryMode === "simulated"
+        draft.deliveryMode === "simulated"
           ? "SIMULATED EMAIL DELIVERY\nApproval verified. No actual email was sent."
           : `EMAIL DELIVERY CONFIRMATION\nRecipient: ${draft.to}\nApproved email accepted by transport.`
       );
@@ -269,6 +296,8 @@ export async function handleConversationalEmail(
       subject: data.subject,
       body: data.body,
       workflow: "market-report",
+      origin: "conversational-email",
+      deliveryMode: dependencies.deliveryMode,
     });
 
     return response(
@@ -276,6 +305,9 @@ export async function handleConversationalEmail(
       "email-pending-approval",
       [
         "EMAIL DRAFT - PENDING APPROVAL",
+        draft.deliveryMode === "simulated"
+          ? "Delivery mode: SIMULATED - No actual email will be sent."
+          : "Delivery mode: LIVE - Approval will initiate actual email delivery.",
         "",
         `To: ${draft.to}`,
         `Subject: ${draft.subject}`,

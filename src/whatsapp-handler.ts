@@ -1,3 +1,4 @@
+import { createEmailRuntimeDependencies } from "./email-runtime-config";
 import { orchestrate } from "./orchestrator";
 import type { OrchestratorResult } from "./orchestrator";
 import { getWhatsAppSessionId } from "./whatsapp-session-manager";
@@ -20,10 +21,21 @@ export interface WhatsAppHandlerDependencies {
   emailWorkflow?: Omit<ConversationalEmailDependencies, "orchestrate">;
 }
 
-const defaultDependencies: WhatsAppHandlerDependencies = {
-  orchestrate,
-  formatResponse: formatForWhatsApp,
-};
+function resolveDefaultDependencies(): WhatsAppHandlerDependencies {
+  const dependencies: WhatsAppHandlerDependencies = {
+    orchestrate,
+    formatResponse: formatForWhatsApp,
+  };
+
+  try {
+    dependencies.emailWorkflow =
+      createEmailRuntimeDependencies();
+  } catch {
+    console.warn("Managed email configuration unavailable.");
+  }
+
+  return dependencies;
+}
 
 // Serialize messages belonging to the same conversation.
 const pendingMessages = new Map<string, Promise<void>>();
@@ -31,7 +43,7 @@ const pendingMessages = new Map<string, Promise<void>>();
 export async function onWhatsAppMessage(
   message: string,
   userId: string,
-  dependencies: WhatsAppHandlerDependencies = defaultDependencies
+  dependencies?: WhatsAppHandlerDependencies
 ): Promise<WhatsAppResponse> {
   const startTime = Date.now();
 
@@ -80,6 +92,9 @@ export async function onWhatsAppMessage(
   try {
     await previous;
 
+    // Resolve runtime authorization when processing begins.
+    dependencies = dependencies ?? resolveDefaultDependencies();
+
     // Optional typing indicator.
     // A typing failure must not prevent a response.
     if (dependencies.sendTypingIndicator) {
@@ -91,6 +106,20 @@ export async function onWhatsAppMessage(
     }
 
     // Handle managed email requests before normal orchestration.
+    if (
+      !dependencies.emailWorkflow &&
+      /^(?:approve|reject)\b/i.test(message.trim())
+    ) {
+      return {
+        success: false,
+        route: "email-workflow-unavailable",
+        reply: "Managed email approval is currently unavailable. No email has been sent by this request.",
+        intent: "email",
+        agents: ["email"],
+        executionTimeMs: Date.now() - startTime,
+      };
+    }
+
     if (dependencies.emailWorkflow) {
       const emailResult = await handleConversationalEmail(
         message.trim(),
