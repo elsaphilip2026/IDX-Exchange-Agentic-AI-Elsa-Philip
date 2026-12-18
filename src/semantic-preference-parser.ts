@@ -2,7 +2,7 @@ export function extractSemanticDescription(
   message: string
 ): string | undefined {
   const pattern =
-    /\b(?:mountain views?|ocean views?|backyards?|gardens?|modern|charming|spacious|renovated|luxury)\b/gi;
+    /\b(?:modern kitchens?|open floor plans?|updated kitchens?|large kitchens?|spacious living rooms?|large backyards?|mountain views?|ocean views?|backyards?|gardens?|modern|charming|spacious|renovated|luxury)\b/gi;
 
   const matches = message.match(pattern);
 

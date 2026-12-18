@@ -4,6 +4,12 @@ import {
 } from "./intent-classifier";
 
 import { getSession } from "./session-memory";
+
+import {
+  extractSemanticDescription,
+  shouldClearSemanticDescription,
+} from "./semantic-preference-parser";
+
 import { parseMarketPeriod } from "./market-period-parser";
 import { validatePropertyCity } from "./property-city-validator";
 
@@ -34,6 +40,23 @@ export async function classifyWithContext(
     return {
       intent: "market",
       agents: ["market"],
+    };
+  }
+
+  // Recognize semantic preference follow-ups.
+  if (
+    session.city &&
+    (
+      shouldClearSemanticDescription(message) ||
+      (
+        extractSemanticDescription(message) &&
+        /^(?:i prefer|i like|i want|i would like|with|preferably|must have|looking for)\b/i.test(message)
+      )
+    )
+  ) {
+    return {
+      intent: "search",
+      agents: ["search"],
     };
   }
 

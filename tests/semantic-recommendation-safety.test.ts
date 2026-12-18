@@ -105,3 +105,37 @@ test("recommendations reject invalid target identifiers", async () => {
     );
   }
 });
+
+import { classifyWithContext } from "../src/context-aware-intent";
+import { updateSession, clearSession } from "../src/session-memory";
+import { extractSemanticDescription } from "../src/semantic-preference-parser";
+
+test("semantic parser preserves complete descriptive phrases", () => {
+  assert.equal(
+    extractSemanticDescription(
+      "I prefer a modern kitchen and an open floor plan"
+    ),
+    "modern kitchen, open floor plan"
+  );
+});
+
+test("semantic preferences route to search with active city", async () => {
+  const user = "semantic-context-regression";
+
+  updateSession(user, {
+    city: "Irvine",
+    maxPrice: 1200000,
+    bedrooms: 3
+  });
+
+  try {
+    const r = await classifyWithContext(
+      "I prefer a modern kitchen and an open floor plan",
+      user
+    );
+    assert.equal(r.intent, "search");
+    assert.deepEqual(r.agents, ["search"]);
+  } finally {
+    clearSession(user);
+  }
+});
