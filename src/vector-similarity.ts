@@ -10,6 +10,13 @@ export function cosineSimilarity(
     throw new Error("Vectors must have equal, nonzero dimensions.");
   }
 
+  if (
+    !vectorA.every(Number.isFinite) ||
+    !vectorB.every(Number.isFinite)
+  ) {
+    throw new Error("Vectors must contain finite numbers.");
+  }
+
   let dotProduct = 0;
   let normA = 0;
   let normB = 0;
@@ -24,7 +31,17 @@ export function cosineSimilarity(
     throw new Error("Cannot compare zero-length vectors.");
   }
 
-  return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+  const denominator = Math.sqrt(normA) * Math.sqrt(normB);
+
+  if (!Number.isFinite(dotProduct) ||
+      !Number.isFinite(denominator) ||
+      denominator <= 0) {
+    throw new Error("Invalid vector magnitude.");
+  }
+
+  const similarity = dotProduct / denominator;
+
+  return Math.max(-1, Math.min(1, similarity));
 }
 
 export interface ListingVector {

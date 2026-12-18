@@ -55,7 +55,8 @@ async function getPropertyEmbedding(
     existing.listingText === text &&
     Array.isArray(existing.embedding) &&
     existing.embedding.length === 384 &&
-    existing.embedding.every(Number.isFinite)
+    existing.embedding.every(Number.isFinite) &&
+    existing.embedding.some(value => value !== 0)
   ) {
     return existing.embedding;
   }
@@ -69,6 +70,15 @@ async function getPropertyEmbedding(
   }
 
   const embedding = await getLocalEmbedding(text);
+
+  if (
+    !Array.isArray(embedding) ||
+    embedding.length !== 384 ||
+    !embedding.every(Number.isFinite) ||
+    !embedding.some(value => value !== 0)
+  ) {
+    throw new Error("Invalid property embedding.");
+  }
 
   if (runtimeCache.size >= 1000) {
     const oldest = runtimeCache.keys().next().value;
@@ -99,6 +109,20 @@ export async function recommendSimilarListings(
   limit = 5,
   preferences: PropertyFilters = {}
 ) {
+  if (
+    typeof targetListingId !== "string" ||
+    !targetListingId.trim() ||
+    targetListingId.length > 100
+  ) {
+    throw new Error("Invalid target listing identifier.");
+  }
+
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 20) {
+    throw new Error("Recommendation limit must be between 1 and 20.");
+  }
+
+  targetListingId = targetListingId.trim();
+
   preferences = validatePropertyFilters(preferences);
 
   const targets = await query<EmbeddingListing>(
@@ -138,6 +162,10 @@ export async function recommendSimilarListings(
     100,
     true
   );
+
+  if (!Array.isArray(rows) || rows.length > 100) {
+    throw new Error("Invalid recommendation candidate pool.");
+  }
 
   const candidates: EmbeddingListing[] = rows
     .filter(row =>

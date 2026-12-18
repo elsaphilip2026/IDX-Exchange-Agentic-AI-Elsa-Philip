@@ -23,6 +23,16 @@ export async function searchDynamicSemanticListings(
   limit = 5,
   dependencies: SemanticSearchDependencies = defaultSemanticSearchDependencies
 ) {
+  if (
+    typeof description !== "string" ||
+    !description.trim() ||
+    description.length > 4000
+  ) {
+    throw new Error("Invalid semantic search description.");
+  }
+
+  description = description.trim();
+
   filters = validatePropertyFilters(filters);
 
   const { offset } = validatePagination(page, limit);
@@ -33,6 +43,10 @@ export async function searchDynamicSemanticListings(
     100,
     true
   );
+
+  if (!Array.isArray(candidates) || candidates.length > 100) {
+    throw new Error("Invalid semantic candidate pool.");
+  }
 
   if (offset >= candidates.length) {
     return {

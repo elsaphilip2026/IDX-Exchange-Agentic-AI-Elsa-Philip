@@ -18,7 +18,9 @@ export function calculateRecommendationScore(
 
   // Structured similarity: maximum 60 points
 
-  const priceDiff = Math.abs(target.price - candidate.price);
+  const priceDiff = Number.isFinite(target.price) && Number.isFinite(candidate.price) && target.price > 0 && candidate.price > 0
+    ? Math.abs(target.price - candidate.price)
+    : Infinity;
 
   if (priceDiff < 50000) {
     score += 20;
@@ -28,7 +30,11 @@ export function calculateRecommendationScore(
     score += 5;
   }
 
-  if (target.beds === candidate.beds) {
+  if (
+    Number.isSafeInteger(target.beds) &&
+    target.beds > 0 &&
+    target.beds === candidate.beds
+  ) {
     score += 15;
   }
 
@@ -39,7 +45,9 @@ export function calculateRecommendationScore(
     score += 15;
   }
 
-  const sqftDiff = Math.abs(target.sqft - candidate.sqft);
+  const sqftDiff = Number.isFinite(target.sqft) && Number.isFinite(candidate.sqft) && target.sqft > 0 && candidate.sqft > 0
+    ? Math.abs(target.sqft - candidate.sqft)
+    : Infinity;
 
   if (sqftDiff < 300) {
     score += 10;
