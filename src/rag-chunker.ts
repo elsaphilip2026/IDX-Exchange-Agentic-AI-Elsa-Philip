@@ -12,7 +12,13 @@ export function chunkText(
   chunkSize = 600,
   overlap = 100
 ): string[] {
-  if (chunkSize <= 0 || overlap < 0 || overlap >= chunkSize) {
+  if (
+    !Number.isSafeInteger(chunkSize) ||
+    !Number.isSafeInteger(overlap) ||
+    chunkSize <= 0 ||
+    overlap < 0 ||
+    overlap >= chunkSize
+  ) {
     throw new Error("Invalid chunk size or overlap");
   }
 

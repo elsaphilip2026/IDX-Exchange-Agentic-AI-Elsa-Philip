@@ -98,10 +98,17 @@ function classifySingleIntent(
     /\b(?:average|median|typical)\s+(?:sold price|home price|price|days on market|dom|cdom|list.to.close ratio)\b/.test(text) ||
     /\b(?:dom|days on market|inventory|list.to.close ratio|price per square foot)\s+(?:in|for)\b/.test(text);
 
+  // MLS field documentation questions
+  const isFieldDefinition =
+    /\b(what|define|explain|meaning|how)\b/.test(text) &&
+    /\b(daysonmarket|cumulativedaysonmarket|l_listingid|associationfee|associationfeefrequency|l_systemprice|l_remarks|l_status|poolprivateyn|viewyn|closeprice|closedate|livingarea)\b/.test(text) &&
+    !isStatisticalQuestion;
+
   // Knowledge intent
   const isKnowledge =
     isDocumentation ||
     isMortgageQuestion ||
+    isFieldDefinition ||
     (isDefinition && !isStatisticalQuestion);
 
   // Explicit market analysis

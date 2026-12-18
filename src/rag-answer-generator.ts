@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { retrieveRagChunks } from "./rag-retriever.js";
 import { readFile } from "node:fs/promises";
@@ -148,6 +149,8 @@ ${question}
       "agent",
       "--agent",
       "idx-rag-worker",
+      "--session-id",
+      randomUUID(),
       "--message",
       prompt,
       "--json",

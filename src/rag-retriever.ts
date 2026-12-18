@@ -12,6 +12,40 @@ export interface RagSearchResult {
   score: number;
 }
 
+export function validateRagIndex(
+  data: unknown
+): IndexedRagChunk[] {
+  if (!Array.isArray(data) || data.length === 0 ||
+      data.length > 10000) {
+    throw new Error("Invalid RAG index capacity.");
+  }
+
+  const ids = new Set<string>();
+
+  for (const chunk of data) {
+    if (
+      !chunk ||
+      typeof chunk.id !== "string" ||
+      !chunk.id.trim() ||
+      ids.has(chunk.id) ||
+      typeof chunk.source !== "string" ||
+      !chunk.source.trim() ||
+      typeof chunk.text !== "string" ||
+      !chunk.text.trim() ||
+      !Array.isArray(chunk.embedding) ||
+      chunk.embedding.length !== 384 ||
+      !chunk.embedding.every(Number.isFinite) ||
+      !chunk.embedding.some((v: number) => v !== 0)
+    ) {
+      throw new Error("Invalid RAG index chunk.");
+    }
+
+    ids.add(chunk.id);
+  }
+
+  return data as IndexedRagChunk[];
+}
+
 let cachedIndex: IndexedRagChunk[] | null = null;
 
 async function loadRagIndex(): Promise<IndexedRagChunk[]> {
@@ -20,7 +54,7 @@ async function loadRagIndex(): Promise<IndexedRagChunk[]> {
   const indexPath = path.resolve("data/rag-index.json");
   const contents = await readFile(indexPath, "utf8");
 
-  cachedIndex = JSON.parse(contents) as IndexedRagChunk[];
+  cachedIndex = validateRagIndex(JSON.parse(contents));
   return cachedIndex;
 }
 
@@ -28,7 +62,20 @@ export async function retrieveRagChunks(
   question: string,
   topK = 4
 ): Promise<RagSearchResult[]> {
-  if (!question.trim()) {
+  if (
+    typeof question !== "string" ||
+    question.length > 4000
+  ) {
+    throw new Error("Invalid RAG question.");
+  }
+
+  if (!Number.isSafeInteger(topK) || topK < 0 || topK > 20) {
+    throw new Error("RAG retrieval limit must be between 0 and 20.");
+  }
+
+  question = question.trim();
+
+  if (!question || topK === 0) {
     return [];
   }
 
@@ -43,8 +90,11 @@ export async function retrieveRagChunks(
       text: chunk.text,
       score: cosineSimilarity(questionEmbedding, chunk.embedding),
     }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, Math.max(0, topK));
+    .sort((a, b) =>
+      b.score - a.score ||
+      a.id.localeCompare(b.id)
+    )
+    .slice(0, topK);
 }
 
 async function main() {

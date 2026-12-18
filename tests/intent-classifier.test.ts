@@ -79,3 +79,39 @@ for (const item of testCases) {
     assert.deepEqual(result.agents, item.agents);
   });
 }
+
+test("Knowledge - MLS field comparison", () => {
+  const result = classifyIntent(
+    "What is the difference between DaysOnMarket and CumulativeDaysOnMarket?"
+  );
+  assert.equal(result.intent, "knowledge");
+  assert.deepEqual(result.agents, ["knowledge"]);
+});
+
+test("Knowledge - Listing identifier field", () => {
+  const result = classifyIntent("What does L_ListingID mean?");
+  assert.equal(result.intent, "knowledge");
+  assert.deepEqual(result.agents, ["knowledge"]);
+});
+
+test("Knowledge - Association fee field", () => {
+  const result = classifyIntent("Explain the AssociationFee field.");
+  assert.equal(result.intent, "knowledge");
+  assert.deepEqual(result.agents, ["knowledge"]);
+});
+
+test("Knowledge - MLS field calculation", () => {
+  const result = classifyIntent(
+    "How is CumulativeDaysOnMarket calculated?"
+  );
+  assert.equal(result.intent, "knowledge");
+  assert.deepEqual(result.agents, ["knowledge"]);
+});
+
+test("Market - Average DOM remains market intent", () => {
+  const result = classifyIntent(
+    "What is the average days on market in Irvine?"
+  );
+  assert.equal(result.intent, "market");
+  assert.deepEqual(result.agents, ["market"]);
+});
