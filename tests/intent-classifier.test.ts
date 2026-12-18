@@ -115,3 +115,19 @@ test("Market - Average DOM remains market intent", () => {
   assert.equal(result.intent, "market");
   assert.deepEqual(result.agents, ["market"]);
 });
+
+test("Knowledge - DOM in real estate is a definition", () => {
+  const result = classifyIntent(
+    "What is DOM in real estate?"
+  );
+  assert.equal(result.intent, "knowledge");
+  assert.deepEqual(result.agents, ["knowledge"]);
+});
+
+test("Market - DOM in a specific city remains statistical", () => {
+  const result = classifyIntent(
+    "What is DOM in Irvine?"
+  );
+  assert.equal(result.intent, "market");
+  assert.deepEqual(result.agents, ["market"]);
+});

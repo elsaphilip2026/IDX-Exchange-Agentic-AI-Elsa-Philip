@@ -96,7 +96,7 @@ function classifySingleIntent(
   // Statistical requests
   const isStatisticalQuestion =
     /\b(?:average|median|typical)\s+(?:sold price|home price|price|days on market|dom|cdom|list.to.close ratio)\b/.test(text) ||
-    /\b(?:dom|days on market|inventory|list.to.close ratio|price per square foot)\s+(?:in|for)\b/.test(text);
+    /\b(?:dom|days on market|inventory|list.to.close ratio|price per square foot)\s+(?:in|for)\b(?!\s+(?:real estate|realty)\b)/.test(text);
 
   // MLS field documentation questions
   const isFieldDefinition =
