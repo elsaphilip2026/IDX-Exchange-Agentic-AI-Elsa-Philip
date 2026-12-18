@@ -193,6 +193,8 @@ preferences and results across follow-up requests.
 
 ## MLS Database Integration
 
+[Database Schema and Field Annotations](docs/week12-database-schema.md)
+
 The system integrates two complementary MLS datasets
 through parameterized MySQL queries.
 
