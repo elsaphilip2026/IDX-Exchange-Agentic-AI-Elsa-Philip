@@ -94,6 +94,11 @@ export async function searchActiveListings(
     params.push(filters.minSqft);
   }
 
+  if (filters.maxSqft !== undefined) {
+    sql += " AND LM_Int2_3 <= ?";
+    params.push(filters.maxSqft);
+  }
+
   if (filters.propertyType) {
     sql += " AND L_Type_ = ?";
     params.push(filters.propertyType);
@@ -108,14 +113,30 @@ export async function searchActiveListings(
   sql += " AND AssociationFeeFrequency = ?";
   params.push(filters.hoaFrequency);
   }
-  if (filters.pool) {
+  if (filters.pool !== undefined) {
+    const value = filters.pool;
+
+    if (!["True", "False", "1", "0"].includes(value)) {
+      throw new Error("Unsupported amenity filter: pool");
+    }
+
     sql += " AND PoolPrivateYN = ?";
-    params.push("1");
+    params.push(
+      value === "True" || value === "1" ? "1" : "0"
+    );
   }
 
-  if (filters.hasView) {
+  if (filters.hasView !== undefined) {
+    const value = filters.hasView;
+
+    if (!["True", "False", "1", "0"].includes(value)) {
+      throw new Error("Unsupported amenity filter: hasView");
+    }
+
     sql += " AND ViewYN = ?";
-    params.push("1");
+    params.push(
+      value === "True" || value === "1" ? "1" : "0"
+    );
   }
 
   sql += " ORDER BY L_SystemPrice ASC, L_ListingID ASC LIMIT ? OFFSET ?";

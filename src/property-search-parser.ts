@@ -23,7 +23,7 @@ export function parsePropertySearch(query: string): PropertyFilters {
   // City
   // --------------------------------------------------
   const cityMatch = query.match(
-    /\bin\s+([A-Za-z][A-Za-z\s\'-]*?)(?=\s+(?:under|below|over|above|with|at|for|having|and\s+(?:tell|show|explain|give|analyze|compare|what|whether))\b|[.!?,;]|$)/i
+    /\bin\s+([A-Za-z][A-Za-z\s\'-]*?)(?=\s+(?:under|below|over|above|with|without|between|minimum|maximum|min|max|less\s+than|more\s+than|at|for|having|and\s+(?:tell|show|explain|give|analyze|compare|what|whether))\b|[.!?,;]|$)/i
   );
 
   if (cityMatch) {
@@ -93,34 +93,63 @@ if (hoaFrequencyMatch) {
   );
   // Cumulative Days on Market (CDOM)
   const cdomMatch = text.match(
-    /\b(?:under|below|less than|fewer than)\s*(\d+)\s*(?:cdom|cumulative days on market)\b/i
+    /\b(under|below|less than|fewer than|max(?:imum)?(?: of)?|at most)\s*(\d+)\s*(?:cdom|cumulative days on market)\b/i
   );
 
   if (cdomMatch) {
-    filters.maxCumulativeDaysOnMarket = Number(cdomMatch[1]) - 1;
+    const exclusive = /^(?:under|below|less than|fewer than)$/i.test(cdomMatch[1]);
+
+    filters.maxCumulativeDaysOnMarket =
+      Number(cdomMatch[2]) - (exclusive ? 1 : 0);
   }
+
   // Days on Market (DOM)
   const domMatch = text.match(
-    /\b(?:under|below|less than|fewer than|max(?:imum)?(?: of)?)\s*(\d+)\s*(?:days?\s+on\s+(?:the\s+)?market|dom)\b/i
+    /\b(under|below|less than|fewer than|max(?:imum)?(?: of)?|at most)\s*(\d+)\s*(?:days?\s+on\s+(?:the\s+)?market|dom)\b/i
   );
 
   if (domMatch) {
-    filters.maxDaysOnMarket = Number(domMatch[1]) - 1;
+    const exclusive = /^(?:under|below|less than|fewer than)$/i.test(domMatch[1]);
+
+    filters.maxDaysOnMarket =
+      Number(domMatch[2]) - (exclusive ? 1 : 0);
   }
 
-  // Remove DOM condition before parsing property price.
+  // Remove DOM and CDOM conditions before parsing price.
   const textWithoutCdom = textWithoutHoa.replace(
-  /\b(?:under|below|less than|fewer than)\s*\d+\s*(?:cdom|cumulative days on market)\b/gi,
-  ""
-);
-  const textWithoutDom = textWithoutCdom.replace(
-    /\b(?:under|below|less than|fewer than|max(?:imum)?(?: of)?)\s*\d+\s*(?:days?\s+on\s+(?:the\s+)?market|dom)\b/gi,
+    /\b(?:under|below|less than|fewer than|max(?:imum)?(?: of)?|at most)\s*\d+\s*(?:cdom|cumulative days on market)\b/gi,
     ""
   );
-  // --------------------------------------------------
+
+  const textWithoutDom = textWithoutCdom.replace(
+    /\b(?:under|below|less than|fewer than|max(?:imum)?(?: of)?|at most)\s*\d+\s*(?:days?\s+on\s+(?:the\s+)?market|dom)\b/gi,
+    ""
+  );
+
+  const textForPrice = textWithoutDom.replace(
+    /\b(?:(?:at least|at most|minimum(?: of)?|maximum(?: of)?|min|max|over|above|under|below|more than|less than)\s+)?[\d,]+\s*(?:sqft|sq ft|square feet)\b/gi,
+    ""
+  );
+
   // Maximum property price
   // --------------------------------------------------
-  const maxPriceMatch = textWithoutDom.match(
+  const priceRangeMatch = textForPrice.match(
+    /\bbetween\s+\$?([\d,.]+)\s*(k|m|thousand|million)?\s+and\s+\$?([\d,.]+)\s*(k|m|thousand|million)?\b/i
+  );
+
+  if (priceRangeMatch) {
+    filters.minPrice = convertNumber(
+      priceRangeMatch[1],
+      priceRangeMatch[2]
+    );
+
+    filters.maxPrice = convertNumber(
+      priceRangeMatch[3],
+      priceRangeMatch[4]
+    );
+  }
+
+  const maxPriceMatch = textForPrice.match(
   /\b(?:under|below|less than|max(?:imum)?(?: of)?)\s*\$?([\d,.]+)\s*(k|m|thousand|million)?\b/i
   );
 
@@ -134,7 +163,7 @@ if (hoaFrequencyMatch) {
   // --------------------------------------------------
   // Minimum property price
   // --------------------------------------------------
-  const minPriceMatch = textWithoutHoa.match(
+  const minPriceMatch = textForPrice.match(
   /\b(?:over|above|more than|min(?:imum)?(?: of)?)\s*\$?([\d,.]+)\s*(k|m|thousand|million)?\b/i
 );
 
@@ -148,15 +177,25 @@ if (hoaFrequencyMatch) {
   // --------------------------------------------------
   // Minimum square footage
   // --------------------------------------------------
+  const maxSqftMatch = text.match(
+    /\b(?:under|below|less than|at most|max(?:imum)?(?: of)?)\s*([\d,]+)\s*(?:sqft|sq ft|square feet)\b/i
+  );
+
+  if (maxSqftMatch) {
+    filters.maxSqft = Number(
+      maxSqftMatch[1].replace(/,/g, "")
+    );
+  }
+
   const minSqftMatch = text.match(
-    /(?:at least|min(?:imum)?(?: of)?|over|above)\s*([\d,]+)\s*(?:sqft|sq ft|square feet)\b/i
+    /\b(?:at least|min(?:imum)?(?: of)?|over|above|more than)\s*([\d,]+)\s*(?:sqft|sq ft|square feet)\b/i
   );
 
   if (minSqftMatch) {
     filters.minSqft = Number(
       minSqftMatch[1].replace(/,/g, "")
     );
-  } else {
+  } else if (!maxSqftMatch) {
     const sqftMatch = text.match(
       /([\d,]+)\s*(?:sqft|sq ft|square feet)\b/i
     );
@@ -182,7 +221,13 @@ if (hoaFrequencyMatch) {
   };
 
   for (const [term, mlsValue] of Object.entries(propertyTypeMap)) {
-    if (text.includes(term)) {
+    const normalizedText = text.replace(/-/g, " ");
+    const typePattern = new RegExp(
+      `\\b${term}s?\\b`,
+      "i"
+    );
+
+    if (typePattern.test(normalizedText)) {
       filters.propertyType = mlsValue;
       break;
     }
@@ -191,14 +236,18 @@ if (hoaFrequencyMatch) {
   // --------------------------------------------------
   // Pool
   // --------------------------------------------------
-  if (/\bpool\b/i.test(query)) {
+  if (/\b(?:without\s+(?:a\s+)?|no\s+)pool\b/i.test(query)) {
+    filters.pool = "False";
+  } else if (/\bpool\b/i.test(query)) {
     filters.pool = "True";
   }
 
   // --------------------------------------------------
   // View
   // --------------------------------------------------
-  if (/\bview\b/i.test(query)) {
+  if (/\b(?:without\s+(?:a\s+)?|no\s+)view\b/i.test(query)) {
+    filters.hasView = "False";
+  } else if (/\bview\b/i.test(query)) {
     filters.hasView = "True";
   }
 

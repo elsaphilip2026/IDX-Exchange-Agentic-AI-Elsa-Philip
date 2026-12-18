@@ -60,6 +60,7 @@ const SUPPORTED_FILTERS = new Set([
   "bedrooms",
   "bathrooms",
   "minSqft",
+  "maxSqft",
   "propertyType",
   "pool",
   "hasView",
@@ -75,6 +76,7 @@ const NUMERIC_FILTERS = [
   "bedrooms",
   "bathrooms",
   "minSqft",
+  "maxSqft",
   "maxHoa",
 ] as const;
 
@@ -137,6 +139,14 @@ export function validateSavedSearchFilters(
     throw new Error("Minimum price exceeds maximum price.");
   }
 
+  if (
+    validated.minSqft !== undefined &&
+    validated.maxSqft !== undefined &&
+    validated.minSqft > validated.maxSqft
+  ) {
+    throw new Error("Minimum sqft exceeds maximum sqft.");
+  }
+
   if (validated.maxPrice === 0) {
     throw new Error("Maximum price must be greater than zero.");
   }
@@ -169,11 +179,12 @@ export function validateSavedSearchFilters(
 
     if (value === undefined) continue;
 
-    if (value !== "1") {
+    if (!["True", "False", "1", "0"].includes(value)) {
       throw new Error(`Unsupported amenity filter: ${key}`);
     }
 
-    validated[key] = value;
+    validated[key] =
+      value === "True" || value === "1" ? "1" : "0";
   }
 
   return validated;
