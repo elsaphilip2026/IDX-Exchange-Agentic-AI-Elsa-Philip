@@ -149,8 +149,10 @@ AI agents, and MLS data sources.
 - Data layer: MySQL, local embeddings, and RAG index.
 - Safety layer: Authentication and approval controls.
 
-A detailed end-to-end architecture diagram accompanies
-the final capstone documentation.
+Explore the complete end-to-end system architecture:
+
+- [System Architecture and Technical Documentation](docs/week12-system-architecture.md)
+- [Editable Mermaid Diagram](docs/week12-system-architecture.mmd)
 
 ## Specialized Agent Architecture
 
@@ -356,7 +358,7 @@ delivery were validated using controlled simulations.
 | 9 | Multi-agent orchestration | [Orchestration](docs/week9-multi-agent-orchestration.md) |
 | 10 | WhatsApp integration | [WhatsApp](docs/week10-whatsapp-communication.md) |
 | 11 | Email agents and safety | [Email and Safety](docs/week11-email-agents-safety-guardrails.md) |
-| 12 | Capstone integration and validation | Final Capstone |
+| 12 | Capstone integration and validation | [Final Capstone Architecture](docs/week12-system-architecture.md) |
 
 ## Project Structure
 

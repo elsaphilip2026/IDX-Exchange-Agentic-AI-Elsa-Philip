@@ -1,0 +1,184 @@
+flowchart TD
+    subgraph UI["1. Communication Interfaces"]
+        WEB["Browser Chat Interface"]
+        WA["WhatsApp"]
+        GW["OpenClaw Gateway"]
+        BRIDGE["Authenticated WhatsApp Bridge"]
+        WA <--> GW
+        GW <--> BRIDGE
+    end
+
+    subgraph API["2. Backend and Session Management"]
+        SERVER["Express.js Backend"]
+        ROUTER["WhatsApp Router and Handler"]
+        SESSION["Conversational Session Memory"]
+    end
+    WEB <--> SERVER
+    BRIDGE <--> ROUTER
+    ROUTER --> INTENT
+
+    subgraph ORCH["3. Multi-Agent Orchestration"]
+        INTENT["Context-Aware Intent Classification"]
+        DECOMP["Query Decomposition"]
+        PLAN["Task Execution Planner"]
+        EXEC["Agent Orchestrator"]
+        REG["Agent Registry"]
+        AGG["Response Aggregation"]
+        INTENT --> DECOMP --> PLAN --> EXEC
+        REG --> EXEC
+        EXEC --> AGG
+    end
+
+    SERVER --> INTENT
+    SESSION <--> INTENT
+    SESSION <--> EXEC
+    AGG --> SERVER
+
+    subgraph AGENTS["4. Specialized AI Agents"]
+        SEARCH["Property Search Agent"]
+        MARKET["Market Statistics Agent"]
+        REC["Recommendation Agent"]
+        RAG["Knowledge and RAG Agent"]
+        EMAIL["Email Draft Agent"]
+    end
+
+    EXEC <--> SEARCH
+    EXEC <--> MARKET
+    EXEC <--> REC
+    EXEC <--> RAG
+    EXEC <--> EMAIL
+
+    subgraph MLS["5. Property and Market Intelligence"]
+        FILTER["Property Parser and Filter Validation"]
+        LISTING["Active Listing Search and Pagination"]
+        COMPARE["Property Comparison"]
+        STATS["Market Statistics and Coverage Analysis"]
+        COMPS["Comparable Sales and Pricing Assessment"]
+    end
+
+    SEARCH --> FILTER --> LISTING
+    SEARCH --> COMPARE
+    SESSION --> COMPARE
+    MARKET --> STATS
+    REC --> COMPS
+
+    subgraph DB["6. MySQL Data Layer"]
+        ACTIVE[("rets_property")]
+        SOLD[("california_sold")]
+    end
+
+    LISTING --> ACTIVE
+    STATS --> ACTIVE
+    STATS --> SOLD
+    COMPS --> SOLD
+
+    subgraph ML["7. AI and Machine Learning"]
+        SEMANTIC["Dynamic Semantic Search"]
+        EMBED["Local MiniLM Transformer"]
+        VECTOR["384-Dimensional Embeddings"]
+        COSINE["Cosine Similarity"]
+        HYBRID["Hybrid Scoring: 60% Structured / 40% Semantic"]
+        CACHE[("Local Embedding Cache")]
+        EMBED --> VECTOR --> COSINE
+        VECTOR <--> CACHE
+    end
+
+    SEARCH --> SEMANTIC
+    SEMANTIC --> LISTING
+    SEMANTIC --> EMBED
+    REC --> LISTING
+    REC --> HYBRID
+    HYBRID --> EMBED
+    COSINE --> HYBRID
+    COSINE --> SEMANTIC
+
+    subgraph KNOWLEDGE["8. Knowledge and RAG Pipeline"]
+        DOCS["Authorized Reference Documents"]
+        LOADER["Document Loader"]
+        CHUNK["Text Chunking"]
+        INDEX[("Local RAG Vector Index")]
+        RETRIEVE["Similarity-Based Retrieval"]
+        GLOSSARY["Real Estate Glossary"]
+        GENERATE["Grounded Answer Generator"]
+        WORKER["Restricted OpenClaw RAG Worker"]
+        LLM["OpenAI Language Model"]
+
+        DOCS --> LOADER --> CHUNK
+        CHUNK --> DOCEMBED["Document Embedding Pipeline"]
+        DOCEMBED --> INDEX
+        RETRIEVE --> INDEX
+        RETRIEVE --> GENERATE
+        GENERATE --> WORKER <--> LLM
+    end
+
+    DOCEMBED -.-> EMBED
+    RAG --> GLOSSARY
+    RAG --> RETRIEVE
+    RETRIEVE --> EMBED
+
+    subgraph MAIL["9. Email Automation and Human Approval"]
+        DRAFT["Email Draft Generation"]
+        MANAGER["Draft Manager"]
+        REVIEW["Human Review and Explicit Approval"]
+        VALIDATE["Recipient and Delivery Validation"]
+        TRANSPORT["Email Transport"]
+        SIM["Simulated Delivery - Verified"]
+        SMTP["Live SMTP - Not Validated"]
+        DRAFT --> MANAGER --> REVIEW
+        REVIEW --> VALIDATE --> TRANSPORT
+        TRANSPORT --> SIM
+        TRANSPORT -.-> SMTP
+    end
+
+    EMAIL --> DRAFT
+    SESSION --> DRAFT
+    EMAIL --> STATS
+
+    subgraph ALERTS["10. Saved Searches and Listing Alerts"]
+        SAVED["Saved Search Manager"]
+        DETECT["Listing Alert Detection and Locking"]
+        TEMPLATE["Listing Alert Email Template"]
+        SAVED --> DETECT --> TEMPLATE
+    end
+
+    DETECT --> LISTING
+    TEMPLATE --> MANAGER
+    ROUTER --> REVIEW
+
+    subgraph SAFETY["11. Cross-Cutting Security Controls"]
+        AUTH["Bearer Token and Sender Allowlist"]
+        SQLSAFE["Parameterized SQL and Result Limits"]
+        PRIVACY["Session Isolation and Data Minimization"]
+        RAGSAFE["Restricted Tools and Unique Sessions"]
+        APPROVAL["Recipient Allowlist and Draft Integrity"]
+        COVERAGE["Data Coverage and Pricing Disclaimers"]
+    end
+
+    AUTH -.-> ROUTER
+    SQLSAFE -.-> LISTING
+    SQLSAFE -.-> STATS
+    SQLSAFE -.-> COMPS
+    PRIVACY -.-> SESSION
+    RAGSAFE -.-> WORKER
+    APPROVAL -.-> REVIEW
+    APPROVAL -.-> VALIDATE
+    COVERAGE -.-> STATS
+    COVERAGE -.-> COMPS
+
+    classDef interface fill:#DBEAFE,stroke:#2563EB,color:#1E3A8A
+    classDef orchestration fill:#EDE9FE,stroke:#7C3AED,color:#4C1D95
+    classDef agent fill:#FEF3C7,stroke:#D97706,color:#78350F
+    classDef storage fill:#DCFCE7,stroke:#16A34A,color:#14532D
+    classDef intelligence fill:#F3E8FF,stroke:#9333EA,color:#581C87
+    classDef security fill:#FEE2E2,stroke:#DC2626,color:#7F1D1D
+    classDef workflow fill:#CFFAFE,stroke:#0891B2,color:#164E63
+
+    class WEB,WA,GW,BRIDGE,SERVER,ROUTER interface
+    class INTENT,DECOMP,PLAN,EXEC,REG,AGG orchestration
+    class SEARCH,MARKET,REC,RAG,EMAIL agent
+    class ACTIVE,SOLD,SESSION,CACHE,INDEX storage
+    class SEMANTIC,EMBED,VECTOR,COSINE,HYBRID intelligence
+    class LOADER,CHUNK,RETRIEVE,GENERATE,WORKER,LLM intelligence
+    class AUTH,SQLSAFE,PRIVACY,RAGSAFE,APPROVAL,COVERAGE security
+    class DRAFT,MANAGER,REVIEW,VALIDATE,TRANSPORT,SIM,SMTP workflow
+    class SAVED,DETECT,TEMPLATE workflow
