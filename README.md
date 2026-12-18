@@ -400,6 +400,22 @@ excluded from the public repository.
 - Stronger runtime isolation and production security controls.
 - Authorized end-to-end email delivery validation.
 
+## Final Capstone Deliverables
+
+| Deliverable | Documentation |
+|---|---|
+| GitHub repository and README | Current repository |
+| Full multi-agent system architecture | [Architecture Documentation](docs/week12-system-architecture.md) |
+| Architecture diagram | [Mermaid Diagram](docs/week12-system-architecture.mmd) |
+| Database schema and field annotations | [Schema Annotation Document](docs/week12-database-schema.md) |
+| Live WhatsApp demonstration | Completed |
+| Backup demonstration video | Recorded; to be submitted separately |
+| Written project reflection | [Final Reflection](docs/week12-final-reflection.md) |
+
+The demonstration video is maintained separately from
+the source repository to protect personal information
+and confidential MLS data.
+
 ## Author
 
 **Elsa Philip**
