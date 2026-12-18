@@ -38,12 +38,23 @@ export function parsePropertySearch(query: string): PropertyFilters {
   // 3 beds
   // 3 br
   // --------------------------------------------------
+  const bedroomNumbers = [
+    "zero", "one", "two", "three", "four",
+    "five", "six", "seven", "eight", "nine",
+    "ten", "eleven", "twelve", "thirteen",
+    "fourteen", "fifteen", "sixteen",
+    "seventeen", "eighteen", "nineteen", "twenty"
+  ];
+
   const bedroomMatch = text.match(
-    /(\d+)[\s-]*(?:bedrooms?|beds?|br)\b/
+    /\b(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)[\s-]*(?:bedrooms?|beds?|br)\b/
   );
 
   if (bedroomMatch) {
-    filters.bedrooms = Number(bedroomMatch[1]);
+    const value = bedroomMatch[1];
+    filters.bedrooms = /^\d+$/.test(value)
+      ? Number(value)
+      : bedroomNumbers.indexOf(value);
   }
 
   // --------------------------------------------------

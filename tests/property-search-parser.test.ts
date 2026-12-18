@@ -548,3 +548,24 @@ test("parser does not introduce unspecified amenity filters", () => {
     }
   );
 });
+
+test("parser recognizes written bedroom counts", () => {
+  assert.equal(
+    parsePropertySearch("At least three bedrooms").bedrooms,
+    3
+  );
+
+  assert.equal(
+    parsePropertySearch("Four-bedroom homes").bedrooms,
+    4
+  );
+});
+
+test("parser combines written bedrooms and pool preference", () => {
+  const filters = parsePropertySearch(
+    "Only show homes with at least three bedrooms and a pool"
+  );
+
+  assert.equal(filters.bedrooms, 3);
+  assert.equal(filters.pool, "True");
+});
